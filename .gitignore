@@ -1,0 +1,4 @@
+.secrets/
+build/
+*.ipa
+*.apk

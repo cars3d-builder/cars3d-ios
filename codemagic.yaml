@@ -1,0 +1,46 @@
+workflows:
+  ios-unsigned:
+    name: Cars 3D unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: Cars3D.xcodeproj
+        TARGET: Cars3D
+    scripts:
+      - name: Toolchain
+        script: |
+          set -e
+          xcodebuild -version
+          sw_vers
+      - name: Build app (unsigned)
+        script: |
+          set -e
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -target "$TARGET" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CONFIGURATION_BUILD_DIR="$CM_BUILD_DIR/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" build/Cars3D.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" build/Cars3D.app/Info.plist
+          file build/Cars3D.app/Cars3D
+          rm -rf Payload Cars3D.ipa
+          mkdir Payload
+          cp -R build/Cars3D.app Payload/
+          zip -qry Cars3D.ipa Payload
+          unzip -l Cars3D.ipa
+          ls -lh Cars3D.ipa
+    artifacts:
+      - Cars3D.ipa
+      - build/*.app

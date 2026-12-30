@@ -1,0 +1,42 @@
+name: build-apk
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms"
+
+      - name: Build unsigned-then-debug-signed APK
+        run: bash android/build.sh
+
+      - name: Publish APK as release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp android/Cars3D.apk Cars3D.apk
+          gh release delete apk --cleanup-tag --yes || true
+          gh release create apk Cars3D.apk \
+            --title "Cars 3D Android APK" \
+            --notes "Debug-signed WebView wrapper of https://cars-khairy-3d.pages.dev, built from ${GITHUB_SHA}."
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cars3D-apk
+          path: android/Cars3D.apk
+          retention-days: 30

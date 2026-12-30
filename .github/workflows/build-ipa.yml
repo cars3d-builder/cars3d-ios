@@ -1,0 +1,72 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel, xcode-27]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Build app (unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project Cars3D.xcodeproj \
+            -target Cars3D \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CONFIGURATION_BUILD_DIR="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          ls -la build
+          test -d build/Cars3D.app
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" build/Cars3D.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" build/Cars3D.app/Info.plist
+          file build/Cars3D.app/Cars3D
+          rm -rf Payload Cars3D.ipa
+          mkdir Payload
+          cp -R build/Cars3D.app Payload/
+          zip -qry Cars3D.ipa Payload
+          unzip -l Cars3D.ipa
+          ls -lh Cars3D.ipa
+
+      - name: Publish IPA as release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ipa-${{ matrix.os }}
+        run: |
+          set -euo pipefail
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release create "$TAG" Cars3D.ipa \
+            --title "Cars 3D unsigned IPA (${{ matrix.os }})" \
+            --notes "Unsigned build from ${GITHUB_SHA}. Sign it with your own certificate to sideload."
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cars3D-ipa-${{ matrix.os }}
+          path: Cars3D.ipa
+          retention-days: 30
