@@ -1,0 +1,69 @@
+name: build-desktop
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      private_build:
+        description: 'Owner (private) variant: loads the game with the starting-balance flag'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configure game URL
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.private_build }}" = "true" ]; then
+            echo "BUILD_VARIANT=private" >> "$GITHUB_ENV"
+            printf '{"url":"https://cars-loop.pages.dev/?private=1","perf":true}' > desktop/config.json
+          else
+            echo "BUILD_VARIANT=public" >> "$GITHUB_ENV"
+            printf '{"url":"https://cars-loop.pages.dev/","perf":true}' > desktop/config.json
+          fi
+          cat desktop/config.json
+
+      - name: Build Windows app (installer + portable)
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win --x64 --publish never
+
+      - name: Publish as release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -la desktop/dist
+          if [ "${{ inputs.private_build }}" = "true" ]; then
+            TAG=desktop-private
+            TITLE="Cars 3D Windows (owner build)"
+          else
+            TAG=desktop
+            TITLE="Cars 3D Windows"
+          fi
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release create "$TAG" desktop/dist/*.exe \
+            --title "$TITLE" \
+            --notes "Electron shell that loads https://cars-loop.pages.dev$( [ "${{ inputs.private_build }}" = "true" ] && echo '/?private=1' ), built from ${GITHUB_SHA}."
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cars3D-desktop-${{ inputs.private_build == true && 'private' || 'public' }}
+          path: desktop/dist/*.exe
+          retention-days: 30

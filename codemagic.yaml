@@ -1,3 +1,6 @@
+# Fallback macOS builder. GitHub's hosted macOS runners are often queued for a long
+# time on this account, so the same unsigned build is also defined here.
+# Trigger: Codemagic API POST /builds {"appId":"6b346166b1750f90e88a5845","workflowId":"<id>","branch":"main"}
 workflows:
   ios-unsigned:
     name: Cars 3D unsigned IPA
@@ -8,6 +11,9 @@ workflows:
       vars:
         XCODE_PROJECT: Cars3D.xcodeproj
         TARGET: Cars3D
+        SWIFT_FLAGS: ""
+        MV: "1.4"
+        CPV: "5"
     scripts:
       - name: Toolchain
         script: |
@@ -24,6 +30,9 @@ workflows:
             -sdk iphoneos \
             -arch arm64 \
             CONFIGURATION_BUILD_DIR="$CM_BUILD_DIR/build" \
+            OTHER_SWIFT_FLAGS="$SWIFT_FLAGS" \
+            MARKETING_VERSION="$MV" \
+            CURRENT_PROJECT_VERSION="$CPV" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -33,7 +42,8 @@ workflows:
           set -e
           cd "$CM_BUILD_DIR"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" build/Cars3D.app/Info.plist
-          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" build/Cars3D.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" build/Cars3D.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" build/Cars3D.app/Info.plist
           file build/Cars3D.app/Cars3D
           rm -rf Payload Cars3D.ipa
           mkdir Payload
@@ -44,3 +54,53 @@ workflows:
     artifacts:
       - Cars3D.ipa
       - build/*.app
+
+  ios-unsigned-private:
+    name: Cars 3D unsigned IPA (owner build)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: Cars3D.xcodeproj
+        TARGET: Cars3D
+        SWIFT_FLAGS: "-D PRIVATE_BUILD"
+        MV: "1.4.1"
+        CPV: "6"
+    scripts:
+      - name: Toolchain
+        script: |
+          set -e
+          xcodebuild -version
+          sw_vers
+      - name: Build app (unsigned, owner flag)
+        script: |
+          set -e
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -target "$TARGET" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CONFIGURATION_BUILD_DIR="$CM_BUILD_DIR/build" \
+            OTHER_SWIFT_FLAGS="$SWIFT_FLAGS" \
+            MARKETING_VERSION="$MV" \
+            CURRENT_PROJECT_VERSION="$CPV" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" build/Cars3D.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" build/Cars3D.app/Info.plist
+          file build/Cars3D.app/Cars3D
+          rm -rf Payload Cars3D.ipa
+          mkdir Payload
+          cp -R build/Cars3D.app Payload/
+          zip -qry Cars3D.ipa Payload
+          ls -lh Cars3D.ipa
+    artifacts:
+      - Cars3D.ipa

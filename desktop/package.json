@@ -1,0 +1,34 @@
+{
+  "name": "cars3d-desktop",
+  "version": "1.0.0",
+  "description": "Nitro Horizon desktop shell (loads the live game)",
+  "main": "main.js",
+  "author": "Khairy Mahmoud",
+  "license": "MIT",
+  "scripts": { "start": "electron .", "dist": "electron-builder --win --x64 --publish never" },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.khairy.cars3d.desktop",
+    "productName": "Cars3D",
+    "directories": { "output": "dist", "buildResources": "." },
+    "files": ["main.js", "config.json", "package.json"],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "icon.ico",
+      "artifactName": "Cars3D-${version}-${env.BUILD_VARIANT}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "artifactName": "Cars3D-${version}-${env.BUILD_VARIANT}-setup-${arch}.${ext}"
+    },
+    "portable": { "artifactName": "Cars3D-${version}-${env.BUILD_VARIANT}-portable-${arch}.${ext}" }
+  }
+}
