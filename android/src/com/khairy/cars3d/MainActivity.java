@@ -22,7 +22,7 @@ import android.widget.TextView;
 
 public class MainActivity extends Activity {
 
-    private static final String GAME_URL = "https://cars-khairy-3d.pages.dev/p-43059eb0/";
+    private static final String GAME_URL = "https://cars-loop.pages.dev/";
 
     private WebView web;
     private LinearLayout errorPanel;

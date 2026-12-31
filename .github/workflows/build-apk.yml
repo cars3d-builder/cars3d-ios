@@ -32,7 +32,7 @@ jobs:
           gh release delete apk --cleanup-tag --yes || true
           gh release create apk Cars3D.apk \
             --title "Cars 3D Android APK" \
-            --notes "Debug-signed WebView wrapper of https://cars-khairy-3d.pages.dev, built from ${GITHUB_SHA}."
+            --notes "Debug-signed WebView wrapper of https://cars-loop.pages.dev, built from ${GITHUB_SHA}."
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

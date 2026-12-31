@@ -22,11 +22,11 @@ mkdir -p build/res build/obj build/dex
   -R build/res.zip \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 1 \
-  --version-name 1.0 \
+  --version-code 3 \
+  --version-name 1.2 \
   --auto-add-overlay
 
-javac --release 11 -classpath "$JAR" -d build/obj src/com/khairy/cars3d/MainActivity.java
+javac -encoding UTF-8 --release 11 -classpath "$JAR" -d build/obj src/com/khairy/cars3d/MainActivity.java
 
 "$BT/d8" --lib "$JAR" --min-api 24 --output build/dex build/obj/com/khairy/cars3d/*.class
 

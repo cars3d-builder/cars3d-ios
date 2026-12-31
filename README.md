@@ -1,6 +1,6 @@
 # Cars 3D — iPhone / Android wrapper
 
-A tiny shell that loads https://cars-khairy-3d.pages.dev full screen in landscape, so the web game
+A tiny shell that loads https://cars-loop.pages.dev full screen in landscape, so the web game
 can be installed as an app. Progress (best lap) is kept locally by the web view.
 
 - `Sources/`, `Cars3D.xcodeproj`, `Info.plist` — iOS app (WKWebView, no storyboards, iOS 15+, landscape only)

@@ -3,7 +3,7 @@ import WebKit
 
 final class GameViewController: UIViewController {
 
-    private static let gameURL = URL(string: "https://cars-khairy-3d.pages.dev/p-43059eb0/")!
+    private static let gameURL = URL(string: "https://cars-loop.pages.dev/")!
 
     private var webView: WKWebView!
     private let spinner = UIActivityIndicatorView(style: .large)
