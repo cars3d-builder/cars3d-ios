@@ -23,24 +23,46 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Configure game URL
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Point the shell at the right game url
         shell: bash
         run: |
           set -euo pipefail
           if [ "${{ inputs.private_build }}" = "true" ]; then
+            URL="https://cars-loop.pages.dev/?private=1"
             echo "BUILD_VARIANT=private" >> "$GITHUB_ENV"
-            printf '{"url":"https://cars-loop.pages.dev/?private=1","perf":true}' > desktop/config.json
           else
+            URL="https://cars-loop.pages.dev/"
             echo "BUILD_VARIANT=public" >> "$GITHUB_ENV"
-            printf '{"url":"https://cars-loop.pages.dev/","perf":true}' > desktop/config.json
           fi
-          cat desktop/config.json
+          node -e "
+            const fs=require('fs');
+            const p='desktop/src-tauri/tauri.conf.json';
+            const c=JSON.parse(fs.readFileSync(p,'utf8'));
+            c.app.windows[0].url=process.argv[1];
+            fs.writeFileSync(p, JSON.stringify(c,null,2));
+            console.log('window url ->', c.app.windows[0].url);
+          " "$URL"
 
-      - name: Build Windows app (installer + portable)
+      - name: Build Windows installer
         working-directory: desktop
         run: |
           npm install --no-audit --no-fund
-          npx electron-builder --win --x64 --publish never
+          npm run tauri build
+
+      - name: Report size
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -la desktop/src-tauri/target/release/bundle/nsis/
+          for f in desktop/src-tauri/target/release/bundle/nsis/*.exe; do
+            echo "$(basename "$f") $(stat -c%s "$f") bytes"
+          done
 
       - name: Publish as release asset
         shell: bash
@@ -48,22 +70,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ls -la desktop/dist
           if [ "${{ inputs.private_build }}" = "true" ]; then
             TAG=desktop-private
             TITLE="Cars 3D Windows (owner build)"
+            NOTE="Owner build: loads https://cars-loop.pages.dev/?private=1"
           else
             TAG=desktop
             TITLE="Cars 3D Windows"
+            NOTE="Loads https://cars-loop.pages.dev"
           fi
           gh release delete "$TAG" --cleanup-tag --yes || true
-          gh release create "$TAG" desktop/dist/*.exe \
+          gh release create "$TAG" desktop/src-tauri/target/release/bundle/nsis/*.exe \
             --title "$TITLE" \
-            --notes "Electron shell that loads https://cars-loop.pages.dev$( [ "${{ inputs.private_build }}" = "true" ] && echo '/?private=1' ), built from ${GITHUB_SHA}."
+            --notes "$NOTE, built from ${GITHUB_SHA}."
 
-      - name: Upload artifacts
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: Cars3D-desktop-${{ inputs.private_build == true && 'private' || 'public' }}
-          path: desktop/dist/*.exe
+          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
           retention-days: 30
