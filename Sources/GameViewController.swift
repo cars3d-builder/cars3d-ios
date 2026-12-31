@@ -3,7 +3,13 @@ import WebKit
 
 final class GameViewController: UIViewController {
 
+    // The normal build has no flag at all. The private build (compiled with
+    // OTHER_SWIFT_FLAGS="-D PRIVATE_BUILD") carries the owner flag in the URL.
+    #if PRIVATE_BUILD
+    private static let gameURL = URL(string: "https://cars-loop.pages.dev/?private=1")!
+    #else
     private static let gameURL = URL(string: "https://cars-loop.pages.dev/")!
+    #endif
 
     private var webView: WKWebView!
     private let spinner = UIActivityIndicatorView(style: .large)

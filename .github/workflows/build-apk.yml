@@ -4,6 +4,11 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      private_build:
+        description: 'Owner (private) variant: loads the game with the starting-balance flag'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,7 +26,14 @@ jobs:
           ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms"
 
       - name: Build unsigned-then-debug-signed APK
-        run: bash android/build.sh
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.private_build }}" = "true" ]; then
+            export GAME_URL="https://cars-loop.pages.dev/?private=1"
+            export VERSION_CODE=4
+            export VERSION_NAME=1.3
+          fi
+          bash android/build.sh
 
       - name: Publish APK as release asset
         env:
@@ -29,14 +41,23 @@ jobs:
         run: |
           set -euo pipefail
           cp android/Cars3D.apk Cars3D.apk
-          gh release delete apk --cleanup-tag --yes || true
-          gh release create apk Cars3D.apk \
-            --title "Cars 3D Android APK" \
-            --notes "Debug-signed WebView wrapper of https://cars-loop.pages.dev, built from ${GITHUB_SHA}."
+          if [ "${{ inputs.private_build }}" = "true" ]; then
+            TAG=apk-private
+            TITLE="Cars 3D Android APK (owner build)"
+            NOTE="Owner build: loads https://cars-loop.pages.dev/?private=1"
+          else
+            TAG=apk
+            TITLE="Cars 3D Android APK"
+            NOTE="Debug-signed WebView wrapper of https://cars-loop.pages.dev"
+          fi
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release create "$TAG" Cars3D.apk \
+            --title "$TITLE" \
+            --notes "$NOTE, built from ${GITHUB_SHA}."
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Cars3D-apk
+          name: Cars3D-apk-${{ inputs.private_build == true && 'private' || 'public' }}
           path: android/Cars3D.apk
           retention-days: 30
