@@ -57,13 +57,30 @@ cp build/base.apk build/app.apk
 
 "$BT/zipalign" -f -p 4 build/app.apk build/aligned.apk
 
-keytool -genkeypair -keystore build/debug.keystore -storepass android -keypass android \
-  -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+# Signing. CI provides a fixed keystore (ANDROID_KEYSTORE_B64 + ANDROID_KEYSTORE_PASS)
+# so every build shares one signature and updates install over each other.
+# Without it, fall back to a throwaway debug key (local experiments only).
+if [ -n "${ANDROID_KEYSTORE_B64:-}" ]; then
+  echo "signing:     fixed keystore"
+  printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > build/cars3d-release.jks
+  KS=build/cars3d-release.jks
+  KS_PASS="${ANDROID_KEYSTORE_PASS:?ANDROID_KEYSTORE_PASS is required with ANDROID_KEYSTORE_B64}"
+  KEY_ALIAS="${ANDROID_KEY_ALIAS:-cars3d}"
+  KEY_PASS="${ANDROID_KEY_PASS:-$KS_PASS}"
+else
+  echo "signing:     throwaway debug key (no keystore provided)"
+  keytool -genkeypair -keystore build/debug.keystore -storepass android -keypass android \
+    -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+  KS=build/debug.keystore
+  KS_PASS=android
+  KEY_ALIAS=androiddebugkey
+  KEY_PASS=android
+fi
 
 "$BT/apksigner" sign \
-  --ks build/debug.keystore --ks-pass pass:android --key-pass pass:android \
-  --ks-key-alias androiddebugkey \
+  --ks "$KS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
+  --ks-key-alias "$KEY_ALIAS" \
   --out Cars3D.apk build/aligned.apk
 
 "$BT/apksigner" verify --print-certs Cars3D.apk | head -6
